@@ -303,7 +303,8 @@ func (ts *Server) internalLock(ctx context.Context, lt iTopoLock, action string,
 	}, nil
 }
 
-// checkLocked checks that the given resource is locked.
+// checkLocked checks that the given resource is locked. Concurrent callers do
+// not wait for each other's checks.
 func checkLocked(ctx context.Context, lt iTopoLock) error {
 	// extract the locksInfo pointer
 	i, ok := ctx.Value(locksKey).(*locksInfo)
@@ -311,10 +312,8 @@ func checkLocked(ctx context.Context, lt iTopoLock) error {
 		return vterrors.Errorf(vtrpc.Code_INTERNAL, "%v %v is not locked (no locksInfo)", lt.Type(), lt.ResourceName())
 	}
 	i.mu.Lock()
-	defer i.mu.Unlock()
-
-	// find the individual entry
 	li, ok := i.info[lt.ResourceName()]
+	i.mu.Unlock()
 	if !ok {
 		return vterrors.Errorf(vtrpc.Code_INTERNAL, "%v %v is not locked (no lockInfo in map)", lt.Type(), lt.ResourceName())
 	}
